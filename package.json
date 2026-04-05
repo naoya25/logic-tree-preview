@@ -1,0 +1,38 @@
+{
+  "name": "logic-tree-preview",
+  "displayName": "Logic Tree Preview",
+  "description": "Markdown の箇条書き（HTML コメントで囲んだ範囲）を Mermaid フローチャートでプレビューします。",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Visualization", "Other"],
+  "activationEvents": [
+    "onCommand:logic-tree-preview.openPreview",
+    "onLanguage:markdown"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "logic-tree-preview.openPreview",
+        "title": "Logic Tree: Open Mermaid Preview"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "logic-tree-preview.openPreview",
+          "when": "editorLangId == markdown",
+          "group": "navigation@9"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.80.0"
+  }
+}
