@@ -4,9 +4,34 @@
   const root = document.getElementById("root");
   const copyBtn = document.getElementById("copy");
 
+  /** @type {{ lightModeTheme: string, darkModeTheme: string }} */
+  let mermaidThemeConfig = {
+    lightModeTheme: "default",
+    darkModeTheme: "dark",
+  };
+
+  /** Same rule as Markdown Preview Mermaid Support (`loadMermaidConfig`). */
+  function resolveMermaidTheme() {
+    const body = document.body;
+    const isDark =
+      body.classList.contains("vscode-dark") ||
+      body.classList.contains("vscode-high-contrast");
+    return isDark
+      ? mermaidThemeConfig.darkModeTheme
+      : mermaidThemeConfig.lightModeTheme;
+  }
+
   /** @param {string[]} diagrams */
-  function render(diagrams) {
+  function render(diagrams, mermaidCfg) {
     if (!root) return;
+    if (
+      mermaidCfg &&
+      typeof mermaidCfg.lightModeTheme === "string" &&
+      typeof mermaidCfg.darkModeTheme === "string"
+    ) {
+      mermaidThemeConfig = mermaidCfg;
+    }
+
     root.innerHTML = "";
     const list =
       diagrams && diagrams.length > 0
@@ -30,6 +55,11 @@
       return;
     }
 
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: resolveMermaidTheme(),
+    });
+
     mermaid
       .run({ nodes: root.querySelectorAll("div.mermaid") })
       .catch((e) => {
@@ -43,7 +73,7 @@
   window.addEventListener("message", (event) => {
     const msg = event.data;
     if (msg && msg.type === "update") {
-      render(msg.diagrams);
+      render(msg.diagrams, msg.mermaid);
     }
   });
 

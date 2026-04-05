@@ -8,7 +8,10 @@
   "engines": {
     "vscode": "^1.80.0"
   },
-  "categories": ["Visualization", "Other"],
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
   "activationEvents": [
     "onCommand:logic-tree-preview.openPreview",
     "onLanguage:markdown"
@@ -34,5 +37,12 @@
   "devDependencies": {
     "@types/node": "^20.10.0",
     "@types/vscode": "^1.80.0"
+  },
+  "dependencies": {
+    "mermaid": "11.12.2"
+  },
+  "scripts": {
+    "postinstall": "node scripts/copy-mermaid.js",
+    "vscode:prepublish": "node scripts/copy-mermaid.js"
   }
 }

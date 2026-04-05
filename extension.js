@@ -72,6 +72,15 @@ function getNonce() {
   return t;
 }
 
+/** Align with Markdown Preview Mermaid Support defaults (bierner.markdown-mermaid). */
+function getMarkdownMermaidThemes() {
+  const mm = vscode.workspace.getConfiguration("markdown-mermaid");
+  return {
+    lightModeTheme: mm.get("lightModeTheme", "default"),
+    darkModeTheme: mm.get("darkModeTheme", "dark"),
+  };
+}
+
 /**
  * @param {vscode.Webview} webview
  * @param {vscode.ExtensionContext} context
@@ -80,12 +89,16 @@ function getHtmlForWebview(webview, context) {
   const scriptUri = webview.asWebviewUri(
     vscode.Uri.joinPath(context.extensionUri, "media", "preview.js"),
   );
+  const mermaidUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(context.extensionUri, "media", "mermaid.min.js"),
+  );
   const nonce = getNonce();
   const csp = [
     "default-src 'none'",
     `style-src ${webview.cspSource} 'unsafe-inline'`,
-    `script-src 'nonce-${nonce}' https://cdn.jsdelivr.net`,
-    "font-src https://cdn.jsdelivr.net data:",
+    `script-src 'nonce-${nonce}' ${webview.cspSource}`,
+    "font-src data:",
+    "worker-src blob:",
     `img-src ${webview.cspSource} data: https:`,
   ].join("; ");
 
@@ -96,8 +109,18 @@ function getHtmlForWebview(webview, context) {
   <meta http-equiv="Content-Security-Policy" content="${csp}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
-    body { font-family: var(--vscode-font-family); padding: 8px; margin: 0; }
-    #toolbar { margin-bottom: 8px; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--vscode-markdown-font-family, var(--vscode-font-family));
+      font-size: var(--vscode-markdown-font-size, 14px);
+      line-height: 1.6;
+      color: var(--vscode-editor-foreground);
+    }
+    #toolbar {
+      padding: 8px 26px 0;
+      box-sizing: border-box;
+    }
     button {
       background: var(--vscode-button-background);
       color: var(--vscode-button-foreground);
@@ -105,32 +128,25 @@ function getHtmlForWebview(webview, context) {
       padding: 6px 12px;
       cursor: pointer;
       border-radius: 2px;
+      font-family: var(--vscode-font-family);
+      font-size: 13px;
     }
     button:hover { background: var(--vscode-button-hoverBackground); }
-    #root { overflow: auto; }
+    #root {
+      overflow: auto;
+      padding: 10px 26px 26px;
+      box-sizing: border-box;
+    }
     .err { color: var(--vscode-errorForeground); }
-    .mermaid { margin-bottom: 16px; }
+    .mermaid { margin: 16px 0; }
   </style>
 </head>
 <body>
   <div id="toolbar">
     <button type="button" id="copy">Copy Mermaid (Markdown)</button>
   </div>
-  <div id="root"></div>
-  <script nonce="${nonce}" src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script nonce="${nonce}">
-    (function() {
-      var isDark = document.body.classList.contains('vscode-dark') ||
-        document.body.classList.contains('vscode-high-contrast');
-      if (typeof mermaid !== 'undefined') {
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: isDark ? 'dark' : 'default',
-          securityLevel: 'loose',
-        });
-      }
-    })();
-  </script>
+  <div id="root" class="markdown-body"></div>
+  <script src="${mermaidUri}"></script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
@@ -153,7 +169,11 @@ function pushUpdate(context, document) {
     document.getText(),
   );
   latestCopyMarkdown = copyMarkdown;
-  panel.webview.postMessage({ type: "update", diagrams });
+  panel.webview.postMessage({
+    type: "update",
+    diagrams,
+    mermaid: getMarkdownMermaidThemes(),
+  });
 }
 
 /**
@@ -248,6 +268,25 @@ function activate(context) {
         ed &&
         ed.document.languageId === "markdown"
       ) {
+        pushUpdate(context, ed.document);
+      }
+    }),
+  );
+
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("markdown-mermaid")) return;
+      const ed = vscode.window.activeTextEditor;
+      if (panel && ed && ed.document.languageId === "markdown") {
+        pushUpdate(context, ed.document);
+      }
+    }),
+  );
+
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveColorTheme(() => {
+      const ed = vscode.window.activeTextEditor;
+      if (panel && ed && ed.document.languageId === "markdown") {
         pushUpdate(context, ed.document);
       }
     }),
